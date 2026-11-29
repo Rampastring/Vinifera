@@ -65,6 +65,9 @@
 #include "vox.h"
 #include "weapontype.h"
 
+#include <climits>
+#include <set>
+
 
 bool AdvAI_House_Search_For_Next_Expansion_Point(HouseClass* house)
 {
@@ -1915,50 +1918,52 @@ void AdvAI_Undeploy_Enforcers(HouseClass* house)
 void AdvAI_Check_Naval_Only(HouseClass* house)
 {
     HouseClassExtension* houseext = Extension::Fetch(house);
-
     houseext->LastNavalOnlyCheckFrame = Frame;
 
-    // Check if there are no enemy technos on the same land-passable zone with our first object.
-
-    int ourzone = -1;
-
-    // First, find our zone.
-    // Take it from the first land object owned by us that we find.
-    // It is likely the MCV or a Construction Yard.
     // Use the Destroyer movement zone to indicate we can destroy walls or trees if they are on the way to an enemy.
-    for (int i = 0; i < Technos.Count(); i++)
-    {
+    std::set<int> production_zones;
+    for (int i = 0; i < Technos.Count(); i++) {
         TechnoClass* techno = Technos[i];
-        if (!techno->IsActive || !techno->IsDown || techno->IsInLimbo || techno->House != house || Extension::Fetch(techno->TClass)->IsNaval || 
-            (techno->RTTI == RTTI_BUILDING && reinterpret_cast<BuildingClass*>(techno)->Class->IsInvisibleInGame))
+        if (techno->House != house || !techno->IsActive || !techno->IsDown || techno->IsInLimbo) {
             continue;
+        }
 
-        if (!Map.In_Local_Radar(techno->Center_Coord()))
+        const bool is_factory = techno->RTTI == RTTI_BUILDING && static_cast<BuildingClass*>(techno)->Class->ToBuild != RTTI_NONE;
+        const bool is_mcv = techno->RTTI == RTTI_UNIT && techno->TClass->DeploysInto && techno->TClass->DeploysInto->IsConstructionYard;
+        if (!is_factory && !is_mcv) {
             continue;
+        }
 
-        ourzone = Map.Get_Cell_Zone(techno->PositionCell, MZONE_DESTROYER);
-        break;
+        const Cell cell = techno->PositionCell;
+        if (Map.In_Local_Radar(cell)) {
+            const int zone = Map.Get_Cell_Zone(cell, MZONE_DESTROYER, techno->IsOnBridge);
+            // The zone table stores the outside-map sentinel as an unsigned short.
+            if (zone > 0 && zone < USHRT_MAX) {
+                production_zones.insert(zone);
+            }
+        }
     }
 
-    if (ourzone < 0) {
+    if (production_zones.empty()) {
         return;
     }
 
-    // Then, scan all enemy objects and check whether any are on the same zone with us.
-    for (int i = 0; i < Technos.Count(); i++)
-    {
+    // Scan all enemy objects and check whether any share a land zone with one of our factories or MCVs.
+    for (int i = 0; i < Technos.Count(); i++) {
         TechnoClass* techno = Technos[i];
-        if (!techno->IsActive || !techno->IsDown || techno->IsInLimbo || !techno->TClass->IsLegalTarget || 
-            techno->House->Class->IsMultiplayPassive ||
-            techno->House->Is_Ally(house) || Extension::Fetch(techno->TClass)->IsNaval)
+        if (!techno->IsActive || !techno->IsDown || techno->IsInLimbo || !techno->TClass->IsLegalTarget ||
+            techno->House->Class->IsMultiplayPassive || techno->House->Is_Ally(house) || Extension::Fetch(techno->TClass)->IsNaval) {
             continue;
+        }
 
-        if (!Map.In_Local_Radar(techno->Center_Coord()))
+        const Cell cell = techno->PositionCell;
+        if (!Map.In_Local_Radar(cell)) {
             continue;
+        }
 
-        int enemyzone = Map.Get_Cell_Zone(techno->PositionCell, MZONE_DESTROYER);
-
-        if (enemyzone == ourzone) {
+        const int enemy_zone = Map.Get_Cell_Zone(cell, MZONE_DESTROYER, techno->IsOnBridge);
+        // Zone 1 is shared by all impassable cells, including the water under a naval yard.
+        if (enemy_zone > 1 && production_zones.contains(enemy_zone)) {
             houseext->IsNavalOnly = AdvancedAINavalOnlyState::NORMAL;
             return;
         }
