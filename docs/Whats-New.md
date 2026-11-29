@@ -12,7 +12,9 @@ This page lists the history of changes across stable Vinifera releases and also 
 
 - Tiberium `[Vinifera]->Power`, previously hardcoded to `17`, has been de-hardcoded. As such, a proper value needs to be set in `RULES.INI`.
 
-% ### When updating Vinifera
+### When updating the DTA branch
+
+- For human-only construction over a non-wall overlay, replace `BlocksAIBuildingPlacement=yes` with `AllowHumanBuildingPlacement=yes` and set `Insignificant=no`. With `Insignificant=yes`, both human and AI houses can build over it.
 
 ### From TS Patches
 
