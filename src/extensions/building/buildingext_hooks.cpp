@@ -960,11 +960,6 @@ void BuildingClassExt::_Factory_AI()
                             {
                                 House->BuildAircraft = AIRCRAFT_NONE;
                             }
-                            // Advanced AI: If we are a ConYard, don't build multiples of buildings unless it's allowed by Rules.
-                            else if (ttype->RTTI == RTTI_BUILDINGTYPE && RuleExtension->AdvancedAIBaseBuilding && !RuleExtension->IsAdvancedAIMultiConYard)
-                            {
-                                House->BuildStructure = STRUCT_NONE;
-                            }
                         }
                     }
                 }

@@ -961,6 +961,15 @@ TechnoTypeClass const* HouseClassExtension::Suggest_New_Object(RTTIType objectty
     case RTTI_BUILDING:
     case RTTI_BUILDINGTYPE:
         if (This()->BuildStructure != STRUCT_NONE) {
+            // Advanced AI: If we are a ConYard, don't build multiples of buildings unless it's allowed by Rules.
+            if (RuleExtension->AdvancedAIBaseBuilding && !RuleExtension->IsAdvancedAIMultiConYard) {
+                for (int i = 0; i < Factories.Count(); ++i) {
+                    const FactoryClass* factory = Factories[i];
+                    if (factory->House == This() && factory->Object && factory->Object->RTTI == RTTI_BUILDING) {
+                        return nullptr;
+                    }
+                }
+            }
             return BuildingTypes[This()->BuildStructure];
         }
         return nullptr;
