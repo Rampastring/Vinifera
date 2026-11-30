@@ -881,19 +881,19 @@ void AdvAI_Aircraft_Maintenance(AircraftClass* aircraft)
         return;
     }
 
+    // Vanilla teams set IsMoving when they start their script, while AdvAI v2 forces teams active.
+    // This maintenance logic can be used by either.
+    if (aircraft->Team != nullptr && (aircraft->Team->IsMoving || aircraft->Team->IsForcedActive)) {
+        if (aircraft->Ammo != 0 || aircraft->Class->MaxAmmo <= 0) {
+            return;
+        }
+
+        aircraft->Team->Remove(aircraft);
+    }
+
     // If we are targeting a cell, stop doing that immediately.
     if (aircraft->TarCom != nullptr && aircraft->TarCom->RTTI == RTTI_CELL) {
         aircraft->Assign_Target(nullptr);
-    }
-
-    if (aircraft->Team != nullptr && aircraft->Team->IsForcedActive) {
-
-        if (aircraft->Ammo == 0 && aircraft->Class->MaxAmmo > 0) {
-            aircraft->Team->Remove(aircraft);
-        }
-        else {
-            return;
-        }
     }
 
     if (aircraft->Mission != MISSION_GUARD && aircraft->Mission != MISSION_GUARD_AREA) {
