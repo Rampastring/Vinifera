@@ -64,6 +64,9 @@ void AStarClassExtension_Hooks()
     Patch_Byte(0x0041B272 + 4, 0x30);  // [eax+0x180000] read  -> [eax+0x300000]
     Patch_Byte(0x0041B27C + 4, 0x30);  // [eax+0x180000] write -> [eax+0x300000]
 
+    // Zero-extend the fine subzone ID before Find_Path_Regular indexes its path table.
+    Patch_Byte(0x0041AC8A, 0xB7);  // movsx -> movzx word at 0x0041AC89
+
     /**
      *  AStarClass::Find_Path_Hierarchical - fix sign extension of unsigned
      *  16-bit zone/region indices. Values >= 32768 would become negative

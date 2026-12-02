@@ -242,4 +242,7 @@ void MapClassExtension_Hooks()
     Patch_Jump(0x005111B0, &MapClassExt::_Pick_Up);
     Patch_Call(0x00648BCF, &MapClassExt::_Detach);
     Patch_Call(0x00648B67, &MapClassExt::_Detach);
+
+    // Zero-extend the child subzone ID before Update_Cell_Subzones indexes its tracking vector.
+    Patch_Byte(0x0052A2C8, 0xB7);  // movsx -> movzx word at 0x0052A2C7
 }
