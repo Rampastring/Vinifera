@@ -1368,8 +1368,14 @@ void AdvAI_Calculate_Enemy_Strength(HouseClass* house)
  */
 void AdvAI_Commence_Team(TeamClass* team)
 {
-    team->IsFullStrength = true;
     team->IsHasBeen = true;
+    if (team->Is_Empty()) {
+        // Let Recalc_Strength retire the empty team after the house finishes iterating Teams.
+        team->IsAltered = team->JustAltered = true;
+        return;
+    }
+
+    team->IsFullStrength = true;
     team->IsForcedActive = true;
     Extension::Fetch(team)->OriginalTeamMemberCount = team->Total;
 }
@@ -1385,46 +1391,36 @@ void AdvAI_Commence_Team(TeamClass* team)
 void AdvAI_Check_Split_And_Commence_Team(TeamClass* team)
 {
     auto ext = Extension::Fetch(team);
+    const int max_team_size = RuleExtension->AdvancedAIMaxTeamSize;
 
     // Check if this team should be limited by unit count
-    if (!ext->IsAircraftTeam && ext->ProdFlags == PRODFLAG_NONE && !ext->IsTransportTeam)
-    {
-        // Check if the team has too many units in it.
-        // If yes, we need to split it up.
-        if (team->Total > RuleExtension->AdvancedAIMaxTeamSize)
-        {
-            // Calculate number of new teams to create
-            int numteams = team->Total / RuleExtension->AdvancedAIMaxTeamSize;
-            int remainder = team->Total % RuleExtension->AdvancedAIMaxTeamSize;
-            if (remainder == 0)
-                numteams--;
-
-            DEBUG_INFO("AdvAI: House %d: Splitting a team of %d units into %d teams.\n", (int)team->House->HeapID, team->Total, (numteams + 1));
-
-            // Create the new teams
-            for (int i = 0; i < numteams; i++)
-            {
-                TeamClass* other = team->Class->Create_One_Of(team->House);
-
-                auto otherext = Extension::Fetch(other);
-                otherext->Copy_Executive_State_From(ext);
-
-                // Recruit units from the primary team
-                for (int unitindex = 0; unitindex < RuleExtension->AdvancedAIMaxTeamSize; unitindex++)
-                {
-                    if (!other->Add(team->Member)) {
-                        Vinifera_Log_And_Show_WWMessageBox("AdvAI_Check_Split_And_Commence_Team: Failed to add unit to new team!");
-                    }
-                }
-
-                // Commence the new team
-                AdvAI_Commence_Team(other);
+    if (!ext->IsAircraftTeam && ext->ProdFlags == PRODFLAG_NONE && !ext->IsTransportTeam && max_team_size > 0) {
+        FootClass* member = team->Member;
+        while (member != nullptr && team->Total > max_team_size) {
+            TeamClass* other = team->Class->Create_One_Of(team->House);
+            if (other == nullptr) {
+                DEBUG_WARNING("AdvAI: House {}: Could not create a team while splitting {} units.\n", (int)team->House->HeapID, team->Total);
+                break;
             }
+
+            Extension::Fetch(other)->Copy_Executive_State_From(ext);
+            while (member != nullptr && other->Total < max_team_size) {
+                // Add relinks the member on success, so save its original successor first.
+                FootClass* next = member->Member;
+                other->Add(member);
+                member = next;
+            }
+
+            if (other->Is_Empty()) {
+                delete other;
+                break;
+            }
+
+            DEBUG_INFO("AdvAI: House {}: Split off {} units, {} remain in the original team.\n", (int)team->House->HeapID, other->Total, team->Total);
+            AdvAI_Commence_Team(other);
         }
-    }
-    else
-    {
-        DEBUG_INFO("AdvAI: House %d: Commencing a single team.\n", (int)team->House->HeapID);
+    } else {
+        DEBUG_INFO("AdvAI: House {}: Commencing a single team.\n", (int)team->House->HeapID);
     }
 
     // Finally, commence the primary team
