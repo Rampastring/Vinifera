@@ -130,6 +130,25 @@ DEFINE_HOOK(0x0047DFDB, _DriveLocomotionClass_Process_WakeAnim_Patch, 0)
 
 
 /**
+ *  A factory exit track takes over movement from any in-place turn. Clear the
+ *  rotation flag before the movement check so a turretless vehicle can follow
+ *  the track and untether from the factory.
+ */
+DEFINE_HOOK(0x0047E769, _DriveLocomotionClass_While_Moving_Factory_Exit_Patch, 5)
+{
+    GET(DriveLocomotionClass*, locomotor, EBP);
+    constexpr int OUT_OF_WEAPON_FACTORY = 66;
+
+    if (locomotor->IsRotating && locomotor->IsDriving && locomotor->TrackNumber == OUT_OF_WEAPON_FACTORY &&
+        !locomotor->LinkedTo->TClass->IsTurretEquipped) {
+        locomotor->IsRotating = false;
+    }
+
+    return 0;
+}
+
+
+/**
  *  Main function for patching the hooks.
  */
 void DriveLocomotionClassExtension_Hooks()
