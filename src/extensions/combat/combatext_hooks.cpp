@@ -17,6 +17,7 @@
 #include "armortype.h"
 #include "asserthandler.h"
 #include "building.h"
+#include "bullet.h"
 #include "cell.h"
 #include "combat.h"
 #include "coord.h"
@@ -445,7 +446,7 @@ bool Damage_Bridge(Cell cell, int damage, const WarheadTypeClass* warhead)
  *           02/19/2025 Rampastring : Improved handling of explosion height level.
  *           03/04/2025 ZivDero : Implement CellSpread.
  */
-void Vinifera_Explosion_Damage(const Coord& coord, int strength, TechnoClass* source, const WarheadTypeClass* warhead, bool do_chain_reaction)
+static void Apply_Explosion_Damage(const Coord& coord, int strength, TechnoClass* source, const WarheadTypeClass* warhead, bool do_chain_reaction, const ObjectClass* direct_target)
 {
     Cell cell;                                 // Cell number under explosion.
     DynamicVectorClass<ObjectClass*> objects;  // Objects to be damaged.
@@ -475,7 +476,12 @@ void Vinifera_Explosion_Damage(const Coord& coord, int strength, TechnoClass* so
 
     CellClass* cellptr = &Map[cell];
     const bool isbridge = cellptr->IsUnderBridge && explosion_coord.Z > BRIDGE_LEPTON_HEIGHT / 2 + Map.Get_Height_GL(explosion_coord);
-    ObjectClass* impacto = cellptr->Cell_Occupier(isbridge);
+    const ObjectClass* impacto = cellptr->Cell_Occupier(isbridge);
+    if (direct_target) {
+        // A projectile gets a direct building hit only if its target occupies the impact cell.
+        impacto = direct_target->RTTI == RTTI_BUILDING
+            && cellptr->Cell_Find_Object(RTTI_BUILDING, isbridge) == direct_target ? direct_target : nullptr;
+    }
 
     /**
      *  Fill the list with units that are in flight, because
@@ -723,6 +729,24 @@ void Vinifera_Explosion_Damage(const Coord& coord, int strength, TechnoClass* so
             psys->Spawn_Held_Particle(explosion_coord, explosion_coord);
         }
     }
+}
+
+
+void Vinifera_Explosion_Damage(const Coord& coord, int strength, TechnoClass* source, const WarheadTypeClass* warhead, bool do_chain_reaction)
+{
+    Apply_Explosion_Damage(coord, strength, source, warhead, do_chain_reaction, nullptr);
+}
+
+
+DEFINE_HOOK(0x004468CA, _BulletClass_Detonate_Explosion_Damage_Target, 5)
+{
+    GET(const BulletClass*, bullet, EBX);
+    GET(const Coord*, coord, EDI);
+    GET(const WarheadTypeClass*, warhead, EAX);
+
+    const auto target = dynamic_cast<const ObjectClass*>(bullet->TarCom);
+    Apply_Explosion_Damage(*coord, bullet->Strength, bullet->Payback, warhead, true, target);
+    return 0x004468DB;
 }
 
 
