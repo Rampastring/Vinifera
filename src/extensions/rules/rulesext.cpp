@@ -117,6 +117,7 @@ RulesClassExtension::RulesClassExtension(const RulesClass* this_ptr) :
     PlayerNormal(),
     IsHasPlayerNormal(false),
     PersistTagsOnAIDeploy(false),
+    CashBounty(0),
     StrengthenDestroyedValueThreshold(0),
     StrengthenBuildingValueMultiplier(3),
     IsStrengtheningEnabled(false),
@@ -349,7 +350,8 @@ void RulesClassExtension::Object_CRC(CRCEngine &crc) const
     crc(SelfHealingStep);
     crc(BaseUnit.Count());
     crc(PersistTagsOnAIDeploy);
-	crc(StrengthenDestroyedValueThreshold);
+    crc(CashBounty);
+    crc(StrengthenDestroyedValueThreshold);
     crc(StrengthenBuildingValueMultiplier);
     crc(IsStrengtheningEnabled);
     crc(BuildNavalYard.Count());
@@ -810,6 +812,7 @@ bool RulesClassExtension::General(CCINIClass &ini)
     IsFreeRadarOnLowPower = ini.Get_Bool(GENERAL, "FreeRadarOnLowPower", IsFreeRadarOnLowPower);    
     IsCellTagsIgnoreStealth = ini.Get_Bool(GENERAL, "CellTagsIgnoreStealth", IsCellTagsIgnoreStealth);
     PersistTagsOnAIDeploy = ini.Get_Bool(GENERAL, "PersistTagsOnAIDeploy", PersistTagsOnAIDeploy);
+    CashBounty = ini.Get_Float(GENERAL, "CashBounty", CashBounty);
 
     /**
      *  Allow replacing any signle movement zone with a copy of RA2's water MZone.

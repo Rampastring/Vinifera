@@ -121,7 +121,9 @@ TechnoTypeClassExtension::TechnoTypeClassExtension(const TechnoTypeClass *this_p
     EliteSightRange(-1),
     Buildability(TechnoTypeBuildability::BUILDABILITY_NORMAL),
     GapRadiusInCells(0),
-    DeathWeapon(nullptr)
+    DeathWeapon(nullptr),
+    BountyReward(-1),
+    ScaleByHouseBounty(false)
 {
 }
 
@@ -308,6 +310,8 @@ void TechnoTypeClassExtension::Object_CRC(CRCEngine &crc) const
     crc(EliteSightRange);
     crc(GapRadiusInCells);
     crc(DeathWeapon ? DeathWeapon->Fetch_Heap_ID() : -1);
+	crc(BountyReward);
+    crc(ScaleByHouseBounty);
 }
 
 
@@ -474,6 +478,8 @@ bool TechnoTypeClassExtension::Read_INI(CCINIClass &ini)
     EliteSightRange = ini.Get_Int(ini_name, "EliteSight", EliteSightRange);
     GapRadiusInCells = std::clamp(ini.Get_Int(ini_name, "GapRadiusInCells", GapRadiusInCells), 0, MAP_CELL_W + MAP_CELL_H);
 
+    BountyReward = ini.Get_Int(ini_name, "BountyReward", BountyReward);
+    ScaleByHouseBounty = ini.Get_Bool(ini_name, "ScaleByHouseBounty", ScaleByHouseBounty);
     char buffer[32];
     if (ini.Get_String(ini_name, "Buildability", "", buffer, std::size(buffer)) > 0) {
         if (!strcasecmp("Normal", buffer)) {

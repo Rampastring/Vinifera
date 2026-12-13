@@ -73,6 +73,12 @@ Fixes:
 - Fix a bug where CollateralDamageCoefficient would be reset if an object's section is specified on the map file (by JoyfulShush)
 - Fix a bug where AITrigger team creation happened for human players in multiplayer if enabled through a trigger, leading to desyncs due to team recruitment depending on local unit control group state (by Rampastring)
 - Fix a bug where Carryalls became immune to weapons when sitting on the ground while holding a unit and being ignored by AI (by JoyfulShush)
+- Fix a bug where healing units in AI teams would be preferred as team's leaders, causing attack scripts to be skipped (by JoyfulShush)
+- Healing units in AI teams now assume Area Guard stance and escort team members in attack scripts (by JoyfulShush)
+- Fix an exploit that allowed players to place buildings anywhere on the map (by Rampastring)
+- Fix a campaign AI construction stall when an MCV deploys away from the the first Construction Yard base node cell (by Rampastring)
+- Fix a multiplayer desync caused by drawing aircraft shadows (by Rampastring, 11EJDE11)
+- Add the cash bounty mechanism, allowing houses to gain money from killing enemy units and structures (by JoyfulShush)
 
 :::
 
