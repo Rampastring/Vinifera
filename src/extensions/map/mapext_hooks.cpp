@@ -245,4 +245,9 @@ void MapClassExtension_Hooks()
 
     // Zero-extend the child subzone ID before Update_Cell_Subzones indexes its tracking vector.
     Patch_Byte(0x0052A2C8, 0xB7);  // movsx -> movzx word at 0x0052A2C7
+
+    // Zero-extend destination subzone IDs when packing bridge and tunnel connections, preventing corruption of the source ID.
+    Patch_Byte(0x00528B5A, 0xB7); // movsx -> movzx
+    Patch_Byte(0x00528BEB, 0xB7); // movsx -> movzx
+    Patch_Byte(0x00528C75, 0xB7); // movsx -> movzx
 }
