@@ -11,3 +11,28 @@
 
 
 void TActionClassExtension_Hooks();
+
+
+/**
+ *  Do_Reinforcements has no placement flag. Keep the override local to the
+ *  calling action and restore it if another trigger fires during placement.
+ */
+class ReinforcementPlacementScope final
+{
+public:
+    explicit ReinforcementPlacementScope(bool outside) : Previous(OutsideLocalSize)
+    {
+        OutsideLocalSize = outside;
+    }
+
+    ~ReinforcementPlacementScope() { OutsideLocalSize = Previous; }
+
+    ReinforcementPlacementScope(const ReinforcementPlacementScope&) = delete;
+    ReinforcementPlacementScope& operator=(const ReinforcementPlacementScope&) = delete;
+
+    static bool Is_Outside_Local_Size() { return OutsideLocalSize; }
+
+private:
+    inline static thread_local bool OutsideLocalSize = false;
+    const bool Previous;
+};

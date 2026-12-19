@@ -10,6 +10,7 @@
 #include "always.h"
 
 #include "tactionext.h"
+#include "tactionext_hooks.h"
 
 #include "audio_static_sound.h"
 #include "audio_voc.h"
@@ -552,6 +553,7 @@ bool TActionClassExtension::Do_ALL_HUNT(HouseClass* house, ObjectClass* object, 
 bool TActionClassExtension::Do_REINFORCEMENTS(HouseClass* house, ObjectClass* object, TriggerClass* trig, const Cell& cell)
 {
     if (This()->Team != nullptr && This()->Team->House != nullptr) {
+        const ReinforcementPlacementScope placement(false);
         return Do_Reinforcements(This()->Team);
     }
     return false;
@@ -559,16 +561,33 @@ bool TActionClassExtension::Do_REINFORCEMENTS(HouseClass* house, ObjectClass* ob
 
 
 /**
- *  Replacement of Do_REINFORCEMENTS_SPECIAL to handle the case when the team has no owner.
+ *  PARAM2 allows reinforcement at a waypoint outside the current LocalSize.
  *
  *  @author: Rampastring
  */
 bool TActionClassExtension::Do_REINFORCEMENTS_SPECIAL(HouseClass* house, ObjectClass* object, TriggerClass* trig, const Cell& cell)
 {
-    if (This()->Team != nullptr && This()->Team->House != nullptr && This()->EffectLocation != WAYPOINT_NONE) {
-        return Do_Reinforcements(This()->Team, This()->EffectLocation);
+    const auto team = This()->Team;
+    const WAYPOINT waypoint = This()->EffectLocation;
+    if (!team || !team->House || waypoint == WAYPOINT_NONE) {
+        return false;
     }
-    return false;
+
+    bool outside = false;
+    if (This()->TriggerRect.X == 1) {
+        if (waypoint < WAYPOINT_FIRST || waypoint >= NEW_WAYPOINT_COUNT) {
+            return false;
+        }
+
+        const Cell origin = ScenExtension->Waypoint_Cell(waypoint);
+        if (origin == CELL_NONE || !Map.In_Radar(origin)) {
+            return false;
+        }
+        outside = !Map.In_Local_Radar(origin);
+    }
+
+    const ReinforcementPlacementScope placement(outside);
+    return Do_Reinforcements(team, waypoint);
 }
 
 

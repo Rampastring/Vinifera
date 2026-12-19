@@ -17,14 +17,17 @@
 #include "audio_voc.h"
 #include "audio_vox.h"
 #include "debughandler.h"
+#include "foot.h"
 #include "hooker.h"
 #include "house.h"
 #include "mouse.h"
 #include "object.h"
+#include "syringe.h"
 #include "taction.h"
 #include "tactionext.h"
 #include "tagtype.h"
 #include "teamtype.h"
+#include "technotype.h"
 #include "tibsun_defines.h"
 #include "tibsun_globals.h"
 #include "trigger.h"
@@ -215,10 +218,81 @@ AttachType _Attaches_To(TActionType event)
 
 
 /**
+ *  Keep the same clearance test and search limit as MapClass::Nearby_Location,
+ *  but look only in the margin between Size and LocalSize. Check the waypoint
+ *  first, then the perimeter of each square around it in a fixed order.
+ */
+static Cell Find_Outside_Reinforcement_Cell(const Cell& origin, SpeedType speed)
+{
+    const auto can_place = [speed](const Cell& cell) {
+        return Map.In_Radar(cell) && !Map.In_Local_Radar(cell) && Map.Is_Area_Clear(cell, 1, 1, speed);
+    };
+
+    if (can_place(origin)) {
+        return origin;
+    }
+
+    for (int radius = 1; radius < 32; ++radius) {
+        for (int offset = -radius; offset < radius; ++offset) {
+            for (const Cell delta : {Cell(offset, -radius), Cell(radius, offset), Cell(-offset, radius), Cell(-radius, -offset)}) {
+                const Cell candidate = origin + delta;
+                if (can_place(candidate)) {
+                    return candidate;
+                }
+            }
+        }
+    }
+
+    return CELL_NONE;
+}
+
+
+/**
+ *  Create_Reinforcement: replace only the Nearby_Location call for action 80.
+ *  The engine still handles the team, special arrival modes and cleanup.
+ */
+DEFINE_HOOK(0x005BF833, _Create_Reinforcement_Outside_Local_Size, 7)
+{
+    GET_STACK(bool, at_waypoint, 0x84);
+    if (!at_waypoint || !ReinforcementPlacementScope::Is_Outside_Local_Size()) {
+        return 0;
+    }
+
+    GET(FootClass*, object, EBP);
+    REF_STACK(Cell, origin, 0x1C);
+    origin = Find_Outside_Reinforcement_Cell(origin, object->TClass->Speed);
+    R->EAX(&origin); // Nearby_Location returns a pointer to the result cell.
+    return 0x005BF885;
+}
+
+
+/**
+ *  The drop pod loop accepts adjacent cells inside Size. The failed Unlimbo
+ *  retry loop does the opposite, skipping cells for which In_Radar is true.
+ */
+static bool __fastcall Drop_Pod_In_Radar(const MapClass* map, void*, const Cell& cell)
+{
+    return map->In_Radar(cell) && (!ReinforcementPlacementScope::Is_Outside_Local_Size() || !map->In_Local_Radar(cell));
+}
+
+
+static bool __fastcall Reinforcement_Retry_In_Radar(const MapClass* map, void*, const Cell& cell)
+{
+    if (ReinforcementPlacementScope::Is_Outside_Local_Size()) {
+        return !map->In_Radar(cell) || map->In_Local_Radar(cell);
+    }
+    return map->In_Radar(cell);
+}
+
+
+/**
  *  Main function for patching the hooks.
  */
 void TActionClassExtension_Hooks()
 {
+    Patch_Call(0x005BFBF3, &Drop_Pod_In_Radar);
+    Patch_Call(0x005BFC7C, &Reinforcement_Retry_In_Radar);
+
     Patch_Call(0x0064961C, &TActionClassExt::_Operator_Parens_Intercept);
     Patch_Jump(0x00618F70, &TActionClassExt::_Read_INI);
     Patch_Jump(0x0061D9C0, &_Attaches_To);
